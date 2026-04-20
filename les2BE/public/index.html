@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="nl" data-theme="nord">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CMGT Assistant</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/daisyui@5"
+      rel="stylesheet"
+      type="text/css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+      body {
+        min-height: 100dvh;
+        background:
+          radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.25), transparent 40%),
+          radial-gradient(circle at 80% 10%, rgba(86, 128, 233, 0.35), transparent 30%),
+          linear-gradient(135deg, #edf1f7, #dbe4f0 55%, #cfd8e3);
+      }
+
+      .chat-window {
+        height: min(66vh, 620px);
+        overflow-y: auto;
+      }
+
+      .md-content p,
+      .md-content pre,
+      .md-content ul,
+      .md-content ol,
+      .md-content blockquote {
+        margin-bottom: 0.6rem;
+      }
+
+      .md-content :last-child {
+        margin-bottom: 0;
+      }
+
+      .md-content code {
+        padding: 0.05rem 0.35rem;
+        border-radius: 0.35rem;
+        background-color: rgba(15, 23, 42, 0.09);
+      }
+
+      .md-content pre {
+        border-radius: 0.6rem;
+        padding: 0.75rem;
+        background-color: rgba(15, 23, 42, 0.1);
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="mx-auto flex min-h-dvh w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
+      <header class="rounded-box border border-base-200/70 bg-base-100/85 p-4 shadow-sm backdrop-blur">
+        <h1 class="text-xl font-bold sm:text-2xl">CMGT Assistant</h1>
+        <p class="text-sm opacity-70">Chat met daisyUI bubbles en markdown rendering via micromark.</p>
+      </header>
+
+      <section class="rounded-box border border-base-200/70 bg-base-100/85 p-3 shadow-sm backdrop-blur sm:p-4">
+        <div id="chat" class="chat-window space-y-1"></div>
+      </section>
+
+      <form id="chatForm" class="rounded-box border border-base-200/70 bg-base-100/85 p-3 shadow-sm backdrop-blur sm:p-4">
+        <label for="message" class="mb-2 block text-sm font-medium">Jouw bericht</label>
+        <div class="flex gap-2">
+          <input
+            id="message"
+            name="message"
+            type="text"
+            autocomplete="off"
+            placeholder="Typ je vraag..."
+            class="input input-bordered w-full"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Verstuur</button>
+        </div>
+      </form>
+    </main>
+
+    <script type="module">
+      import { micromark } from "https://esm.sh/micromark@3?bundle";
+      import DOMPurify from "https://esm.sh/dompurify@3.2.6";
+
+      const chatEl = document.getElementById("chat");
+      const formEl = document.getElementById("chatForm");
+      const messageEl = document.getElementById("message");
+
+      const formatTime = () =>
+        new Intl.DateTimeFormat("nl-NL", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date());
+
+      const toSafeHtml = (text) => DOMPurify.sanitize(micromark(String(text ?? "")));
+
+      function addBubble({ role, content, status = "" }) {
+        const isUser = role === "user";
+        const wrapper = document.createElement("div");
+        wrapper.className = `chat ${isUser ? "chat-end" : "chat-start"}`;
+
+        const bubbleClass = isUser ? "chat-bubble-primary" : "chat-bubble-secondary";
+        const headerName = isUser ? "Jij" : "Assistant";
+
+        wrapper.innerHTML = `
+          <div class="chat-header">
+            ${headerName}
+            <time class="text-xs opacity-60">${formatTime()}</time>
+          </div>
+          <div class="chat-bubble ${bubbleClass}">
+            <div class="md-content prose prose-sm max-w-none"></div>
+          </div>
+          <div class="chat-footer opacity-60">${status}</div>
+        `;
+
+        const contentEl = wrapper.querySelector(".md-content");
+        contentEl.innerHTML = toSafeHtml(content);
+
+        chatEl.appendChild(wrapper);
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      addBubble({
+        role: "assistant",
+        content: "## Hallo!\nStel een vraag en ik antwoord in de chat bubble.",
+        status: "Klaar",
+      });
+
+      formEl.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const message = messageEl.value.trim();
+        if (!message) return;
+
+        addBubble({ role: "user", content: message, status: "Verstuurd" });
+        messageEl.value = "";
+        messageEl.focus();
+
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Serverfout: ${response.status}`);
+          }
+
+          const data = await response.json();
+          addBubble({ role: "assistant", content: data.response, status: "Geleverd" });
+        } catch (error) {
+          addBubble({
+            role: "assistant",
+            content: `Er ging iets mis:\n\n\`${error.message}\``,
+            status: "Fout",
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

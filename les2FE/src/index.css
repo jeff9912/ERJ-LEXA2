@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+.chat-markdown > :first-child {
+	margin-top: 0;
+}
+
+.chat-markdown > :last-child {
+	margin-bottom: 0;
+}
+
+.chat-markdown p {
+	margin: 0.5rem 0;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+	margin: 0.5rem 0;
+	padding-left: 1.3rem;
+}
+
+.chat-markdown pre {
+	margin: 0.6rem 0;
+	overflow-x: auto;
+	border-radius: 0.5rem;
+	padding: 0.75rem;
+	background: rgba(0, 0, 0, 0.2);
+}
+
+.chat-markdown code {
+	border-radius: 0.25rem;
+	padding: 0.1rem 0.3rem;
+	background: rgba(0, 0, 0, 0.2);
+}
+
+.chat-markdown pre code {
+	padding: 0;
+	background: transparent;
+}
